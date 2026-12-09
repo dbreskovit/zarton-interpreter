@@ -8,11 +8,15 @@ from typing import NamedTuple
 #<comando>    -> <if>
 #              | <while>
 #              | <positivo>
+#              | <def>
+#              | <chamada>
 #              | <atrib>                         
 #<bloco>      -> { [ <comandos> ] }               
 #<if>         -> if ( <expc> ) <bloco> [ else <bloco> ]
 #<while>      -> while ( <expc> ) <bloco>
 #<positivo>   -> positivo ( <exp> ) <bloco> negativo <bloco> zero <bloco>
+#<def>         -> def _id_ ( ) <bloco>
+#<chamada>    -> _id_ ( ) ;
 #<atrib>      -> _id_ = <expc> ;
 #<expc>       -> <exp> [ <comp> <exp> ]
 #<comp>       -> < | == | >
@@ -29,8 +33,9 @@ from typing import NamedTuple
 #<hip>        -> hip ( _id_ , _id_ )          
 
 pos = 0 #Indica qual token está sendo lido
-KEYWORDS = ['if', 'else', 'while', 'hip', 'positivo','negativo','zero'] #Palavras reservadas: não podem ser identificadores
+KEYWORDS = ['if', 'else', 'while', 'hip', 'positivo','negativo','zero','def'] #Palavras reservadas: não podem ser identificadores
 tabela_simbolos = {} #tabela de símbolos
+funcoes = {} #nome da função -> posição do token '{' do corpo
 executar = True #Se falso analisa somente a sintaxe sem executar.
 codigo_atual = ""
 
@@ -545,18 +550,50 @@ def regra_while():
             consumir("}")
             break
 
-# <comando> -> <if> | <while> | <positivo> | <atrib>
+# <def> -> def _id_ ( ) <bloco>
+def regra_def():
+    consumir("def")
+    nome = consumir_identificador()
+    consumir("(")
+    consumir(")")
+    if executar:
+        funcoes[nome] = pos
+    regra_bloco(False)
+
+# <chamada> -> _id_ ( ) ;
+def regra_chamada():
+    global pos
+    nome = consumir_identificador()
+    consumir("(")
+    consumir(")")
+    consumir(";")
+    if not executar:
+        return
+    if nome not in funcoes:
+        erro_semantico("Função '" + nome + "' não declarada.")
+    retorno = pos
+    pos = funcoes[nome]
+    regra_bloco(True)
+    pos = retorno
+
+# <comando> -> <if> | <while> | <positivo> | <def> | <chamada> | <atrib>
 def regra_comando():
+    eh_chamada = tipo_token_atual() == "ID" and pos + 1 < len(tokens) and tokens[pos + 1].lexema == "(" # Ex: f ( ) ; é uma chamada, mas f = 1 ; é um atrib
+
     if token_atual() == "if":
         regra_if()
     elif token_atual() == "while":
         regra_while()
     elif token_atual() == "positivo":
         regra_positivo()
+    elif token_atual() == "def":
+        regra_def()
+    elif eh_chamada:
+        regra_chamada()
     elif tipo_token_atual() == "ID":
         regra_atrib()
     else:
-        erro_sintatico("era esperado 'if', 'while', 'positivo' ou um identificador mas encontrou " + encontrado())
+        erro_sintatico("era esperado 'if', 'while', 'positivo', 'def' ou um identificador mas encontrou " + encontrado())
 
 # <comandos> -> <comando> { <comando> }
 def regra_comandos():
@@ -565,11 +602,12 @@ def regra_comandos():
         regra_comando()
 
 def rodar(codigo):
-    global pos, tokens, tabela_simbolos, executar, codigo_atual
+    global pos, tokens, tabela_simbolos, funcoes, executar, codigo_atual
     codigo_atual = codigo
     pos = 0
     tokens = []
     tabela_simbolos = {}
+    funcoes = {}
     executar = True
     try:
         tokens = tokenizar(codigo)

@@ -51,3 +51,14 @@ analisar("a = 1 ; positivo ( a ) { z = 1 ; } zero { z = 3 ; }", False) # falta n
 analisar("negativo { z = 2 ; }", False) # negativo sem positivo
 analisar('x = 5 ; positivo ( x ) { z = 1 ; } negativo { z = 2 ; } zero { z = 3 ; }', True) # z = 1
 analisar('x = 5.67 ;', True)
+analisar("a = 3 ; def dobro ( ) { z = a * 2 ; } dobro ( ) ; a = 5 ; dobro ( ) ;", True) # z = 6, z = 10
+analisar("def f ( ) { z = c ; }", True) # corpo não executa na definição: c não é buscado
+analisar("def vazia ( ) { } vazia ( ) ;", True) # corpo vazio
+analisar("f ( ) ;", False) # função não declarada
+analisar("def f ( ) { z = 1 ; } f ( )", False) # falta ;
+analisar("def f ( { z = 1 ; }", False) # falta )
+analisar("def if ( ) { }", False) # palavra reservada como nome
+analisar("def a ( ) { z = 1 ; } def b ( ) { a ( ) ; z = 2 ; } b ( ) ;", True) # z = 1, z = 2
+analisar("if ( 0 ) { f ( ) ; }", True) # bloco pulado: f não é buscada
+analisar("x = 0 ; def inc ( ) { x = x + 1 ; } while ( x < 3 ) { inc ( ) ; } z = x ;", True) # z = 3
+    
